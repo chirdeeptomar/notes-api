@@ -12,21 +12,32 @@ import lombok.Setter;
 import java.util.Date;
 import java.util.UUID;
 
+/**
+ * A single note, exposed as the {@code notes} JSON:API resource at {@code /api/v1/notes}.
+ * <p>
+ * Rows are tenant-scoped: which DB schema a given request reads and writes through is
+ * decided by {@link com.empyrean.elide.tenant.RequestTenantResolver}, not by any field on
+ * this entity.
+ */
 @Entity
 @Include(name = "notes")
 @Getter
 public class Note {
 
+    /** Server-generated primary key; not settable by clients. */
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    /** Free-text note content. */
     @Setter
     private String body;
 
+    /** Email address associated with the note's author. */
     @Setter
     private String email;
 
+    /** When the note was created; set once and never updated. */
     private Date createdDate;
 
     @PrePersist

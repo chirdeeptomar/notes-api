@@ -18,11 +18,13 @@ dependencies {
     implementation("io.quarkus:quarkus-arc")
     implementation("io.quarkus:quarkus-hibernate-orm")
     implementation("io.quarkus:quarkus-jdbc-h2")
+    implementation("io.quarkus:quarkus-jdbc-postgresql")
     implementation("com.yahoo.elide:elide-quarkus-extension:7.1.17")
     implementation("com.yahoo.elide:elide-swagger:7.1.17")
     implementation("io.quarkus:quarkus-rest-jackson")
     implementation("io.quarkus:quarkus-micrometer-registry-prometheus")
     testImplementation("io.quarkus:quarkus-junit5")
+    testImplementation("io.rest-assured:rest-assured")
 }
 
 group = "com.empyrean"

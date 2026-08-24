@@ -18,6 +18,14 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Overrides the Swagger/OpenAPI document that {@code elide-quarkus-extension} produces by
+ * default, so the generated document reflects {@code elide.json-api.title} and
+ * {@code elide.json-api.path} instead of the extension's generic defaults.
+ * <p>
+ * Must carry both {@link Alternative} and {@link Priority} at the class level to be selected
+ * over the extension's own {@code apiDocs} producer bean.
+ */
 @ApplicationScoped
 @Alternative
 @Priority(1)
@@ -32,6 +40,13 @@ public class ElideSetting {
     @ConfigProperty(name = "elide.json-api.title", defaultValue = "Elide API")
     String apiTitle;
 
+    /**
+     * Builds one {@link ApiDocsEndpoint.ApiDocsRegistration} per API version known to Elide's
+     * entity dictionary, each carrying an OpenAPI document titled and served under the
+     * configured JSON:API path.
+     *
+     * @return the Swagger/OpenAPI document registrations exposed at {@code /api-docs}
+     */
     @Produces
     @Named("apiDocs")
     @ApplicationScoped
