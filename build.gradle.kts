@@ -17,6 +17,7 @@ dependencies {
     implementation(enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}"))
     implementation("io.quarkus:quarkus-arc")
     implementation("io.quarkus:quarkus-hibernate-orm")
+    implementation("io.quarkus:quarkus-hibernate-validator")
     implementation("io.quarkus:quarkus-jdbc-h2")
     implementation("io.quarkus:quarkus-jdbc-postgresql")
     implementation("com.yahoo.elide:elide-datastore-aggregation:7.1.17")
@@ -25,6 +26,7 @@ dependencies {
     implementation("com.yahoo.elide:elide-swagger:7.1.17")
     implementation("io.quarkus:quarkus-rest-jackson")
     implementation("io.quarkus:quarkus-micrometer-registry-prometheus")
+    implementation("net.datafaker:datafaker:2.7.0")
     testImplementation("io.quarkus:quarkus-junit5")
     testImplementation("io.rest-assured:rest-assured")
 }

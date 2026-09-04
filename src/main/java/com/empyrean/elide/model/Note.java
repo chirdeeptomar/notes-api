@@ -6,6 +6,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,15 +16,18 @@ import java.util.Date;
 import java.util.UUID;
 
 /**
- * A single note, exposed as the {@code notes} JSON:API resource at {@code /api/v1/notes}.
+ * A single note, exposed as the {@code notes} JSON:API resource at
+ * {@code /api/v1/notes}.
  * <p>
- * Rows are tenant-scoped: which DB schema a given request reads and writes through is
- * decided by {@link com.empyrean.elide.tenant.RequestTenantResolver}, not by any field on
+ * Rows are tenant-scoped: which DB schema a given request reads and writes
+ * through is
+ * decided by {@link com.empyrean.elide.tenant.RequestTenantResolver}, not by
+ * any field on
  * this entity.
  */
 @Entity
-@Include(name = "notes")
 @Getter
+@Include(name = "notes")
 public class Note {
 
     /** Server-generated primary key; not settable by clients. */
@@ -31,10 +37,14 @@ public class Note {
 
     /** Free-text note content. */
     @Setter
+    @NotBlank
+    @Size(max = 2000, message = "Note body must be 2000 characters or less")
     private String body;
 
     /** Email address associated with the note's author. */
     @Setter
+    @NotBlank
+    @Email(message = "Email must be a valid email address")
     private String email;
 
     /** When the note was created; set once and never updated. */

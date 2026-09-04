@@ -1,6 +1,7 @@
 package com.empyrean.elide.tenant;
 
 import io.quarkus.runtime.StartupEvent;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
@@ -18,6 +19,9 @@ import java.sql.Statement;
  * own boot-time {@code drop-and-create} runs against it (which happens earlier than any
  * {@link StartupEvent} observer can run). The default tenant is therefore named after a schema
  * that already exists in a fresh database (see {@link TenantInfo#getDefaultTenant()}).
+ * <p>
+ * Observes {@link StartupEvent} at a low {@code @Priority} so it runs before other startup
+ * observers (e.g. {@link MockNoteSeeder}) that depend on these schemas already existing.
  */
 @ApplicationScoped
 public class TenantSchemaInitializer {
@@ -30,7 +34,7 @@ public class TenantSchemaInitializer {
     @Inject
     TenantInfo tenantInfo;
 
-    void onStart(@Observes StartupEvent ev) {
+    void onStart(@Observes @Priority(1) StartupEvent ev) {
         for (String tenantId : tenantInfo.getTenants()) {
             provisionSchema(tenantId);
         }

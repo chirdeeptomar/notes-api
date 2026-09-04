@@ -6,6 +6,36 @@ A Quarkus + [Elide](https://elide.io/) JSON:API service for a single `Note` reso
 - **GraphQL**: `/graphql/api/v1` (Elide also exposes this; not the primary interface for this project)
 - **API docs**: `/api-docs` (OpenAPI JSON) and Swagger UI at `/swagger/index.html` (the root `/` redirects there)
 - **Metrics**: `/q/metrics` (Prometheus format)
+- **Analytics**: `/api/v1/noteStats` — note counts grouped by author email, served from the same endpoint as an Elide aggregation view (see [Analytics](#analytics) below)
+- **Validation**: `body` and `email` are validated on create/update (see [Validation](#validation) below)
+
+## Validation
+
+`Note.body` and `Note.email` carry Jakarta Bean Validation constraints, enforced by Hibernate ORM (via `quarkus-hibernate-validator`) whenever Elide creates or updates a note:
+
+- `body`: not blank, max 2000 characters
+- `email`: not blank, must be a well-formed email address
+
+A violation is rejected with `400` and a JSON:API error body, e.g.:
+
+```json
+{"errors":[{"code":"NotBlank","source":{"pointer":"/data/attributes/body"},"detail":"must not be blank","meta":{"type":"ConstraintViolation","property":"body"}}]}
+```
+
+No custom exception handling is needed — Elide maps `ConstraintViolationException` to this format automatically.
+
+## Analytics
+
+`AnalyticsDataStoreProducer` (`com.empyrean.elide.datastore`) adds an Elide `AggregationDataStore` alongside the regular JPA-backed store, so HJSON-defined analytic views under `src/main/resources/analytics/models/tables` are served from the same `/api/v1` JSON:API endpoint as `Note` itself.
+
+Currently defines one view, `noteStats` (note count grouped by `email`):
+
+```shell script
+curl "localhost:8080/api/v1/noteStats?fields%5BnoteStats%5D=email,count" \
+  -H "Accept: application/vnd.api+json"
+```
+
+Like `Note`, queries against `noteStats` are tenant-scoped via `X-API-KEY` (see `TenantAwareDataSource`, which resolves the query engine's DB connection to the current tenant's schema per-request).
 
 ## Multi-tenancy
 
@@ -59,6 +89,10 @@ curl -X POST localhost:8080/api/v1/notes \
 ```
 
 This uses the H2 datasource by default. Open <http://localhost:8080/> for Swagger UI, or <http://localhost:8080/q/dev/> for the Quarkus Dev UI.
+
+### Mock data
+
+In the `dev` profile only, `MockNoteSeeder` (`com.empyrean.elide.tenant`) seeds 10 [Datafaker](https://www.datafaker.net/)-generated notes into the `public` tenant and every configured tenant at startup, so there's data to query immediately. It runs after `TenantSchemaInitializer` has provisioned the tenant schemas, and is skipped entirely outside `dev` (including in tests).
 
 ## Running against Postgres
 
