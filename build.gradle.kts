@@ -19,6 +19,8 @@ dependencies {
     implementation("io.quarkus:quarkus-hibernate-orm")
     implementation("io.quarkus:quarkus-jdbc-h2")
     implementation("io.quarkus:quarkus-jdbc-postgresql")
+    implementation("com.yahoo.elide:elide-datastore-aggregation:7.1.17")
+    implementation("com.yahoo.elide:elide-datastore-multiplex:7.1.11")
     implementation("com.yahoo.elide:elide-quarkus-extension:7.1.17")
     implementation("com.yahoo.elide:elide-swagger:7.1.17")
     implementation("io.quarkus:quarkus-rest-jackson")
@@ -38,4 +40,11 @@ java {
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
     options.compilerArgs.add("-parameters")
+}
+
+tasks.test {
+    // The analytics data store's MetaDataStore does a full classpath scan (ClassGraph, via
+    // DefaultClassScanner) at startup to find @Subselect-annotated classes, which needs more
+    // heap than Gradle's default test worker allocation.
+    maxHeapSize = "1536m"
 }
