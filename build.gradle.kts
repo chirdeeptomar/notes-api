@@ -22,7 +22,6 @@ dependencies {
     implementation("io.quarkus:quarkus-hibernate-validator")
     implementation("io.quarkus:quarkus-jdbc-h2")
     implementation("io.quarkus:quarkus-jdbc-postgresql")
-    implementation("com.yahoo.elide:elide-datastore-aggregation:$elideVersion")
     implementation("com.yahoo.elide:elide-datastore-multiplex:$elideVersion")
     implementation("com.yahoo.elide:elide-datastore-search:$elideVersion")
     implementation("com.yahoo.elide:elide-quarkus-extension:$elideVersion")
