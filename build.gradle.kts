@@ -12,6 +12,7 @@ repositories {
 val quarkusPlatformGroupId: String by project
 val quarkusPlatformArtifactId: String by project
 val quarkusPlatformVersion: String by project
+val elideVersion = "7.2.0"
 
 dependencies {
     implementation(enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}"))
@@ -20,11 +21,11 @@ dependencies {
     implementation("io.quarkus:quarkus-hibernate-validator")
     implementation("io.quarkus:quarkus-jdbc-h2")
     implementation("io.quarkus:quarkus-jdbc-postgresql")
-    implementation("com.yahoo.elide:elide-datastore-aggregation:7.1.17")
-    implementation("com.yahoo.elide:elide-datastore-multiplex:7.1.11")
-    implementation("com.yahoo.elide:elide-datastore-search:7.1.17")
-    implementation("com.yahoo.elide:elide-quarkus-extension:7.1.17")
-    implementation("com.yahoo.elide:elide-swagger:7.1.17")
+    implementation("com.yahoo.elide:elide-datastore-aggregation:$elideVersion")
+    implementation("com.yahoo.elide:elide-datastore-multiplex:$elideVersion")
+    implementation("com.yahoo.elide:elide-datastore-search:$elideVersion")
+    implementation("com.yahoo.elide:elide-quarkus-extension:$elideVersion")
+    implementation("com.yahoo.elide:elide-swagger:$elideVersion")
     implementation("io.quarkus:quarkus-rest-jackson")
     implementation("io.quarkus:quarkus-micrometer-registry-prometheus")
     implementation("net.datafaker:datafaker:2.7.0")
@@ -34,25 +35,6 @@ dependencies {
 
 group = "com.empyrean"
 version = "1.0.0-SNAPSHOT"
-
-configurations.all {
-    resolutionStrategy {
-        // Quarkus's BOM (via the enforcedPlatform above) forces every org.hibernate.search
-        // module to 7.2.4.Final, but elide-datastore-search:7.1.17's compiled bytecode calls
-        // Hibernate Search 6.2.x APIs (e.g. SimpleQueryStringPredicateFieldStep.field(String))
-        // whose signature changed in Hibernate Search 7, causing a NoSuchMethodError at runtime
-        // on every search query. Force the whole group back to the 6.2.4.Final line
-        // elide-datastore-search actually targets; its "-orm6" mapper variant is compatible with
-        // this project's Hibernate ORM 6.6.x. Revisit this if elide-datastore-search is ever
-        // upgraded past 7.1.17 to a release built against a newer Hibernate Search.
-        eachDependency {
-            if (requested.group == "org.hibernate.search") {
-                useVersion("6.2.4.Final")
-                because("elide-datastore-search:7.1.17 targets Hibernate Search 6.2.x's API")
-            }
-        }
-    }
-}
 
 java {
     sourceCompatibility = JavaVersion.VERSION_21

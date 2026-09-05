@@ -5,7 +5,6 @@ import com.yahoo.elide.core.datastore.DataStore;
 import com.yahoo.elide.core.dictionary.EntityDictionary;
 import com.yahoo.elide.core.dictionary.Injector;
 import com.yahoo.elide.core.utils.ClassScanner;
-import com.yahoo.elide.core.utils.DefaultClassScanner;
 import com.yahoo.elide.datastores.aggregation.AggregationDataStore;
 import com.yahoo.elide.datastores.aggregation.QueryEngine;
 import com.yahoo.elide.datastores.aggregation.core.Slf4jQueryLogger;
@@ -112,13 +111,15 @@ public class AnalyticsDataStoreProducer {
 
             // MetaDataStore scans for org.hibernate.annotations.Subselect, which isn't in the
             // fixed annotation list elide-quarkus-extension precomputes at build time (ElideRecorder.ANNOTATIONS)
-            // for the injected ClassScanner — a full reflection-based scan is used here instead.
+            // for the injected ClassScanner — a full reflection-based scan is used here instead, via
+            // RuntimeClassLoaderClassScanner (which repairs the stale, build-time-class-loader classes
+            // Elide's static scan cache holds — see that class's javadoc for why that matters).
             //
             // The CDI-backed Injector is also unusable here: it requires every class Elide instantiates to be a
             // CDI bean, but framework internals like DefaultMetricProjectionMaker aren't registered as beans.
             // Injector.instantiate()'s default (plain reflection) is used instead via this no-op Injector.
-            MetaDataStore metaDataStore = new MetaDataStore(new DefaultClassScanner(), NOOP_INJECTOR,
-                    dynamicConfig.getTables(), dynamicConfig.getNamespaceConfigurations(), true);
+            MetaDataStore metaDataStore = new MetaDataStore(new RuntimeClassLoaderClassScanner(),
+                    NOOP_INJECTOR, dynamicConfig.getTables(), dynamicConfig.getNamespaceConfigurations(), true);
 
             QueryEngine queryEngine = new SQLQueryEngine(metaDataStore, unused -> defaultConnectionDetails);
 

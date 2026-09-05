@@ -29,8 +29,15 @@ import java.util.List;
 /**
  * Overrides the Swagger/OpenAPI document that {@code elide-quarkus-extension}
  * produces by
- * default, so the generated document reflects {@code elide.json-api.title} and
+ * default, so the generated document reflects {@code notes.json-api.title} and
  * {@code elide.json-api.path} instead of the extension's generic defaults.
+ * <p>
+ * The title is read from a {@code notes.*}-prefixed property rather than
+ * {@code elide.json-api.title}: {@code elide} is a reserved
+ * {@code @ConfigMapping} prefix ({@code ElideConfig}), and Quarkus's stricter
+ * unknown-property validation rejects any {@code elide.*} key that isn't part
+ * of that mapping's declared shape, even if (as here) it's otherwise only read
+ * via a plain {@code @ConfigProperty} injection.
  * <p>
  * Must carry both {@link Alternative} and {@link Priority} at the class level
  * to be selected
@@ -47,7 +54,7 @@ public class ElideSetting {
     @ConfigProperty(name = "elide.json-api.path", defaultValue = "/api/v1")
     String jsonApiPath;
 
-    @ConfigProperty(name = "elide.json-api.title", defaultValue = "Elide API")
+    @ConfigProperty(name = "notes.json-api.title", defaultValue = "Elide API")
     String apiTitle;
 
     /**
