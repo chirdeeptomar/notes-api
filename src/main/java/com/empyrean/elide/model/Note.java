@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.search.engine.backend.types.Searchable;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.FullTextField;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.Indexed;
 
@@ -44,7 +45,11 @@ public class Note {
      */
     @Setter
     @NotBlank
-    @FullTextField
+    // searchable=YES is required explicitly: elide-datastore-search's fieldIsIndexed() check
+    // (SearchDataTransaction) tests searchable() == Searchable.YES, but @FullTextField's default
+    // is Searchable.DEFAULT, which fails that check and silently routes every query on this field
+    // to the plain JPA store instead of the Lucene index.
+    @FullTextField(searchable = Searchable.YES)
     @Size(max = 2000, message = "Note body must be 2000 characters or less")
     private String body;
 

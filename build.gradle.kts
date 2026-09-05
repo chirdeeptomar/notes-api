@@ -22,15 +22,7 @@ dependencies {
     implementation("io.quarkus:quarkus-jdbc-postgresql")
     implementation("com.yahoo.elide:elide-datastore-aggregation:7.1.17")
     implementation("com.yahoo.elide:elide-datastore-multiplex:7.1.11")
-    implementation("com.yahoo.elide:elide-datastore-search:7.1.17") {
-        // elide-datastore-search still depends on the pre-Hibernate-Search-7 "orm6"-suffixed
-        // mapper artifact (last released at 6.2.5.Final), which is binary-incompatible with the
-        // 7.2.4.Final hibernate-search-engine/util-common Quarkus's BOM forces everything else
-        // on this classpath to. Hibernate Search 7 renamed that module to plain
-        // hibernate-search-mapper-orm, which IS covered by Quarkus's BOM constraints below.
-        exclude(group = "org.hibernate.search", module = "hibernate-search-mapper-orm-orm6")
-    }
-    implementation("org.hibernate.search:hibernate-search-mapper-orm")
+    implementation("com.yahoo.elide:elide-datastore-search:7.1.17")
     implementation("com.yahoo.elide:elide-quarkus-extension:7.1.17")
     implementation("com.yahoo.elide:elide-swagger:7.1.17")
     implementation("io.quarkus:quarkus-rest-jackson")
@@ -42,6 +34,25 @@ dependencies {
 
 group = "com.empyrean"
 version = "1.0.0-SNAPSHOT"
+
+configurations.all {
+    resolutionStrategy {
+        // Quarkus's BOM (via the enforcedPlatform above) forces every org.hibernate.search
+        // module to 7.2.4.Final, but elide-datastore-search:7.1.17's compiled bytecode calls
+        // Hibernate Search 6.2.x APIs (e.g. SimpleQueryStringPredicateFieldStep.field(String))
+        // whose signature changed in Hibernate Search 7, causing a NoSuchMethodError at runtime
+        // on every search query. Force the whole group back to the 6.2.4.Final line
+        // elide-datastore-search actually targets; its "-orm6" mapper variant is compatible with
+        // this project's Hibernate ORM 6.6.x. Revisit this if elide-datastore-search is ever
+        // upgraded past 7.1.17 to a release built against a newer Hibernate Search.
+        eachDependency {
+            if (requested.group == "org.hibernate.search") {
+                useVersion("6.2.4.Final")
+                because("elide-datastore-search:7.1.17 targets Hibernate Search 6.2.x's API")
+            }
+        }
+    }
+}
 
 java {
     sourceCompatibility = JavaVersion.VERSION_21
