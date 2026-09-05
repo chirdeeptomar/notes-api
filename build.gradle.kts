@@ -13,6 +13,7 @@ val quarkusPlatformGroupId: String by project
 val quarkusPlatformArtifactId: String by project
 val quarkusPlatformVersion: String by project
 val elideVersion = "7.2.0"
+var dataFakerVersion = "2.7.0"
 
 dependencies {
     implementation(enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}"))
@@ -28,9 +29,10 @@ dependencies {
     implementation("com.yahoo.elide:elide-swagger:$elideVersion")
     implementation("io.quarkus:quarkus-rest-jackson")
     implementation("io.quarkus:quarkus-micrometer-registry-prometheus")
-    implementation("net.datafaker:datafaker:2.7.0")
+    implementation("net.datafaker:datafaker:$dataFakerVersion")
     testImplementation("io.quarkus:quarkus-junit5")
     testImplementation("io.rest-assured:rest-assured")
+    testImplementation("com.yahoo.elide:elide-test-helpers:$elideVersion")
 }
 
 group = "com.empyrean"
