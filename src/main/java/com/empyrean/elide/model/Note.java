@@ -11,6 +11,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.FullTextField;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.Indexed;
 
 import java.util.Date;
 import java.util.UUID;
@@ -28,6 +30,7 @@ import java.util.UUID;
 @Entity
 @Getter
 @Include(name = "notes")
+@Indexed
 public class Note {
 
     /** Server-generated primary key; not settable by clients. */
@@ -35,9 +38,13 @@ public class Note {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    /** Free-text note content. */
+    /**
+     * Free-text note content, indexed for full-text search via
+     * elide-datastore-search.
+     */
     @Setter
     @NotBlank
+    @FullTextField
     @Size(max = 2000, message = "Note body must be 2000 characters or less")
     private String body;
 

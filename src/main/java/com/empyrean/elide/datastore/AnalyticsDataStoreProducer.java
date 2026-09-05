@@ -17,6 +17,7 @@ import com.yahoo.elide.datastores.aggregation.queryengines.sql.dialects.SQLDiale
 import com.yahoo.elide.datastores.jpa.JpaDataStore;
 import com.yahoo.elide.datastores.jpa.transaction.NonJtaTransaction;
 import com.yahoo.elide.datastores.multiplex.MultiplexManager;
+import com.yahoo.elide.datastores.search.SearchDataStore;
 import com.yahoo.elide.modelconfig.DynamicConfiguration;
 import com.yahoo.elide.modelconfig.validator.DynamicConfigValidator;
 import jakarta.annotation.Priority;
@@ -46,14 +47,15 @@ import java.util.jar.JarFile;
 
 /**
  * Replaces {@code elide-quarkus-extension}'s default {@code DataStore} bean (a bare
- * {@link JpaDataStore}) with a {@link MultiplexManager} of that same {@link JpaDataStore} plus an
- * {@link AggregationDataStore}, so Elide serves both regular JSON:API CRUD models (like
- * {@code Note}) and HJSON-defined analytic views (like {@code noteStats}, under
- * {@code src/main/resources/analytics/models/tables}) from the same {@code /api/v1} endpoint.
+ * {@link JpaDataStore}) with a {@link MultiplexManager} of a {@link SearchDataStore}-wrapped
+ * {@link JpaDataStore} plus an {@link AggregationDataStore}, so Elide serves regular JSON:API CRUD
+ * models (like {@code Note}, full-text filterable/sortable via {@code @FullTextField}), HJSON-defined
+ * analytic views (like {@code noteStats}, under {@code src/main/resources/analytics/models/tables}),
+ * and Lucene-backed search, all from the same {@code /api/v1} endpoint.
  * <p>
- * {@code elide-quarkus-extension} 7.1.17 has no built-in aggregation-store support (unlike
- * {@code elide-spring-boot-autoconfigure}), so this wiring is done by hand, following the same
- * shape Spring's {@code AggregationStoreConfiguration} uses.
+ * {@code elide-quarkus-extension} 7.1.17 has no built-in aggregation-store or search-store support
+ * (unlike {@code elide-spring-boot-autoconfigure}), so this wiring is done by hand, following the
+ * same shape Spring's {@code AggregationStoreConfiguration}/{@code SearchStoreConfiguration} use.
  */
 @ApplicationScoped
 @Alternative
@@ -78,9 +80,15 @@ public class AnalyticsDataStoreProducer {
                                        ClassScanner scanner, DataSource dataSource) {
         JpaDataStore jpaDataStore = buildJpaDataStore(entityManagerFactory);
 
+        // Wraps the JPA store: read queries filterable/sortable by @FullTextField (e.g. Note.body)
+        // are served from the Lucene index instead of the DB; everything else (writes, all other
+        // reads) passes through untouched. `indexOnStartup=true` runs a one-time MassIndexer pass
+        // so pre-existing rows (e.g. from MockNoteSeeder) are searchable without waiting for a write.
+        SearchDataStore searchDataStore = new SearchDataStore(jpaDataStore, entityManagerFactory, true);
+
         AggregationDataStore aggregationDataStore = buildAggregationDataStore(scanner, dataSource);
 
-        DataStore store = new MultiplexManager(jpaDataStore, aggregationDataStore);
+        DataStore store = new MultiplexManager(searchDataStore, aggregationDataStore);
         store.populateEntityDictionary(dictionary);
         return store;
     }

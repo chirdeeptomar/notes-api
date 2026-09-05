@@ -7,6 +7,7 @@ A Quarkus + [Elide](https://elide.io/) JSON:API service for a single `Note` reso
 - **API docs**: `/api-docs` (OpenAPI JSON) and Swagger UI at `/swagger/index.html` (the root `/` redirects there)
 - **Metrics**: `/q/metrics` (Prometheus format)
 - **Analytics**: `/api/v1/noteStats` — note counts grouped by author email, served from the same endpoint as an Elide aggregation view (see [Analytics](#analytics) below)
+- **Search**: full-text search on `Note.body` via `infix`/`prefix` JSON:API filters, backed by a Lucene index (see [Search](#search) below)
 - **Validation**: `body` and `email` are validated on create/update (see [Validation](#validation) below)
 
 ## Validation
@@ -36,6 +37,19 @@ curl "localhost:8080/api/v1/noteStats?fields%5BnoteStats%5D=email,count" \
 ```
 
 Like `Note`, queries against `noteStats` are tenant-scoped via `X-API-KEY` (see `TenantAwareDataSource`, which resolves the query engine's DB connection to the current tenant's schema per-request).
+
+## Search
+
+`AnalyticsDataStoreProducer` also wraps the JPA store in an Elide `SearchDataStore` (`elide-datastore-search`), so `Note.body` (annotated `@Indexed`/`@FullTextField`) is queryable with full-text `infix`/`prefix` filters instead of a plain substring scan:
+
+```shell script
+curl "localhost:8080/api/v1/notes?filter%5Bnotes.body%5D%5Binfix%5D=urgent" \
+  -H "Accept: application/vnd.api+json"
+```
+
+Notes: only the `infix`, `infix_case_insensitive`, `prefix`, and `prefix_case_insensitive` filter operators are served from the Lucene index — other operators fall back to the regular JPA store. The index is local to the filesystem (`hibernate.search.backend.directory.root`, default `build/lucene-indexes`) and is fully rebuilt on every startup (`SearchDataStore`'s `indexOnStartup=true`), so seeded/existing rows are searchable immediately without waiting on a write.
+
+Search results respect the same schema-multitenancy boundary as everything else: the Lucene index is partitioned per tenant via `hibernate.search.multi_tenancy.tenant_ids`, so a tenant's search never returns another tenant's notes. **This property must be kept in sync by hand** with `notes.tenant.*` (see [Multi-tenancy](#multi-tenancy) below) — adding a new tenant there also means adding it to `hibernate.search.multi_tenancy.tenant_ids` in `application.properties`.
 
 ## Multi-tenancy
 
@@ -144,3 +158,4 @@ See <https://quarkus.io/guides/gradle-tooling> for more on native builds.
 - **Quarkus 3.20.3** and **Gradle 8.10** are pinned deliberately — `elide-quarkus-extension:7.1.17` is incompatible with newer Quarkus (its config class predates Quarkus's `@ConfigMapping` requirement), and Gradle 8.10 is the newest version compatible with that Quarkus release.
 - `Note.createdDate` uses `java.util.Date`, not `java.time.Instant` — Elide's internal JSON:API Jackson mapper has no JSR-310 module registered and no CDI hook to add one.
 - `ElideSetting` (`com.empyrean.elide`) is a CDI producer that overrides the extension's built-in Swagger doc bean so the generated OpenAPI doc reflects `elide.json-api.title`/`path` instead of generic defaults; it must be annotated `@Alternative @Priority(1)` at the class level (both together) to actually win CDI resolution.
+- `elide-datastore-search:7.1.17` transitively depends on the pre-Hibernate-Search-7 `hibernate-search-mapper-orm-orm6` artifact (last released at `6.2.5.Final`), which is binary-incompatible with the `7.2.4.Final` Hibernate Search modules the Quarkus 3.20 BOM forces everywhere else on the classpath. `build.gradle.kts` excludes that transitive dependency and pulls in the BOM-managed `hibernate-search-mapper-orm` instead. Quarkus 3.20 also has no Lucene-backed `quarkus-hibernate-search-orm-*` extension (only Elasticsearch/OpenSearch-backed ones), so the Lucene backend is configured by hand via `quarkus.hibernate-orm.unsupported-properties."hibernate.search.*"` in `application.properties` rather than through a Quarkus extension.
