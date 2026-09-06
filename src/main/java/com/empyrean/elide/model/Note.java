@@ -1,6 +1,10 @@
 package com.empyrean.elide.model;
 
+import com.empyrean.elide.hook.NoteAuditPreCommitHook;
+import com.empyrean.elide.hook.NoteNormalizePreSecurityHook;
+import com.empyrean.elide.hook.NotePostCommitHook;
 import com.yahoo.elide.annotation.Include;
+import com.yahoo.elide.annotation.LifeCycleHookBinding;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,6 +36,29 @@ import java.util.UUID;
 @Getter
 @Include(name = "notes")
 @Indexed
+// Normalize before security checks and validation run, so the stored value is the one that
+// gets validated. Bound for CREATE and UPDATE separately: the annotation takes one operation.
+@LifeCycleHookBinding(operation = LifeCycleHookBinding.Operation.CREATE,
+        phase = LifeCycleHookBinding.TransactionPhase.PRESECURITY,
+        hook = NoteNormalizePreSecurityHook.class, oncePerRequest = false)
+@LifeCycleHookBinding(operation = LifeCycleHookBinding.Operation.UPDATE,
+        phase = LifeCycleHookBinding.TransactionPhase.PRESECURITY,
+        hook = NoteNormalizePreSecurityHook.class, oncePerRequest = false)
+// Audit every write from inside the transaction; oncePerRequest = false so bulk writes log
+// each affected note rather than only the first.
+@LifeCycleHookBinding(operation = LifeCycleHookBinding.Operation.CREATE,
+        phase = LifeCycleHookBinding.TransactionPhase.PRECOMMIT,
+        hook = NoteAuditPreCommitHook.class, oncePerRequest = false)
+@LifeCycleHookBinding(operation = LifeCycleHookBinding.Operation.UPDATE,
+        phase = LifeCycleHookBinding.TransactionPhase.PRECOMMIT,
+        hook = NoteAuditPreCommitHook.class, oncePerRequest = false)
+@LifeCycleHookBinding(operation = LifeCycleHookBinding.Operation.DELETE,
+        phase = LifeCycleHookBinding.TransactionPhase.PRECOMMIT,
+        hook = NoteAuditPreCommitHook.class, oncePerRequest = false)
+// Side effects that must only happen once the write is durable.
+@LifeCycleHookBinding(operation = LifeCycleHookBinding.Operation.CREATE,
+        phase = LifeCycleHookBinding.TransactionPhase.POSTCOMMIT,
+        hook = NotePostCommitHook.class, oncePerRequest = false)
 public class Note {
 
     /** Server-generated primary key; not settable by clients. */
