@@ -10,6 +10,7 @@ A Quarkus + [Elide](https://elide.io/) service for a single `Note` resource (`id
 - **Analytics**: `/api/v1/noteStats` — note counts grouped by author email, served from the same endpoint as an Elide aggregation view (see [Analytics](#analytics) below)
 - **Search**: full-text search on `Note.body` via `infix`/`prefix` JSON:API filters, backed by a Lucene index (see [Search](#search) below)
 - **Validation**: `body` and `email` are validated on create/update (see [Validation](#validation) below)
+- **Lifecycle hooks**: sample Elide hooks on `Note` demonstrating the `PRESECURITY`/`PRECOMMIT`/`POSTCOMMIT` phases (see [Lifecycle hooks](#lifecycle-hooks) below)
 
 ## Explorer UI
 
@@ -43,6 +44,48 @@ A violation is rejected with `400` and a JSON:API error body, e.g.:
 ```
 
 No custom exception handling is needed — Elide maps `ConstraintViolationException` to this format automatically.
+
+## Lifecycle hooks
+
+`Note` binds three sample [Elide lifecycle hooks](https://elide.io/pages/guide/v7/09-lifecyclehooks.html) (`com.empyrean.elide.hook`), one per transaction phase, so each phase's use case is visible in isolation. They fire for **both** JSON:API and GraphQL writes, since hooks live on the model rather than on an endpoint.
+
+| Hook | Operations | Phase | Does |
+| ---- | ---------- | ----- | ---- |
+| `NoteNormalizePreSecurityHook` | CREATE, UPDATE | `PRESECURITY` | Trims `body` and collapses internal whitespace runs to single spaces |
+| `NoteAuditPreCommitHook` | CREATE, UPDATE, DELETE | `PRECOMMIT` | Logs the operation, note id, and the old → new value of each changed field |
+| `NotePostCommitHook` | CREATE | `POSTCOMMIT` | Logs the committed note — where a real app would publish a domain event |
+
+Choosing a phase is the whole design decision:
+
+- **`PRESECURITY`** runs before security checks and Bean Validation, and is the only phase where mutating the entity still changes what gets validated and stored. Normalizing here means a whitespace-only body collapses to empty and is then correctly rejected by `@NotBlank`, rather than being stored as-is.
+- **`PRECOMMIT`** runs after security checks pass but before the transaction commits, so throwing from it still rolls the write back — which is what makes it the right phase for an audit that must not be bypassed. It is also the phase given a `ChangeSpec` carrying each field's old and new value (on CREATE the old value is `null`).
+- **`POSTCOMMIT`** runs after the data is durable, so the server-generated id is populated. Throwing from here **cannot** roll the write back — the commit already happened — so failures must be handled locally rather than propagated to the caller.
+
+Both effects are observable through the API:
+
+```shell script
+# body is stored normalized: "spaced out", not "  spaced   out  "
+curl -X POST localhost:8080/api/v1/notes \
+  -H "Content-Type: application/vnd.api+json" \
+  -d '{"data":{"type":"notes","attributes":{"body":"  spaced   out  ","email":"a@b.com"}}}'
+```
+
+and the audit/commit hooks log to stdout:
+
+```
+AUDIT CREATE note id=8ce8ba19... (body: 'null' -> '  spaced   out  ')
+AUDIT CREATE note id=8ce8ba19... (email: 'null' -> 'a@b.com')
+COMMITTED CREATE note id=8ce8ba19... - would publish a domain event here
+```
+
+`HookInvocationRecorder` (same package) keeps the last 100 firings in memory so `NoteLifecycleHookTest` can assert on hook ordering rather than scraping logs. It is an ordinary application bean, not test-only code.
+
+Two things to know before adding hooks of your own:
+
+- **A hook must be a CDI bean annotated `@Dependent` and `@Unremovable`.** `elide-quarkus-extension`'s `Injector` instantiates hooks reflectively via `BeanManager.createInstance().select(cls).get()`, which Quarkus ARC's unused-bean elimination cannot see — without `@Unremovable`, ARC removes the bean and the application fails at **startup** with `UnsatisfiedResolutionException: No bean found for required type`. `@Inject` fields on a hook work because CDI constructs the instance; note that the extension's `Injector.inject()` is a no-op, so nothing is injected into an already-constructed hook.
+- **`oncePerRequest` controls granularity *and* whether you get a `ChangeSpec`.** With the default (`true`) a class-level hook fires once per entity and its `ChangeSpec` is always empty (`no field-level changes`). With `oncePerRequest = false` it fires once per *changed field*, and the `ChangeSpec` carries that field's old and new value. The audit and normalize hooks therefore set `false` (the field detail is the point); `NotePostCommitHook` keeps the default so one note produces exactly one event rather than one per field.
+- **The annotation takes a single `operation`**, so covering CREATE and UPDATE means repeating it — `@LifeCycleHookBinding` is `@Repeatable`.
+- **`PRECOMMIT` sees the pre-normalization value** in its `ChangeSpec` (note the untrimmed body in the log above): the `ChangeSpec` records the value as it was set on the request, while `PRESECURITY`'s mutation is what actually reaches the database.
 
 ## Analytics
 
@@ -162,6 +205,7 @@ Tests use `@QuarkusTest` + REST-assured against a real running instance (H2, sam
 | `NoteGraphQLCrudTest` | The same CRUD lifecycle over GraphQL (`UPSERT`/`DELETE` on the `notes` root field)  |
 | `NoteValidationTest`  | Bean Validation rejections (`body`/`email`) on create                               |
 | `SearchTest`          | `infix`/`prefix` full-text search behavior and edge cases                           |
+| `NoteLifecycleHookTest` | Hook effects on write (body normalization), phase ordering, and `ChangeSpec` contents |
 | `MultiTenancyTest`    | Schema isolation and `X-API-KEY` handling over JSON:API                             |
 | `GraphQLTenancyTest`  | Schema isolation and `X-API-KEY` handling over GraphQL                              |
 

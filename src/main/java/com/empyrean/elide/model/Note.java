@@ -44,8 +44,9 @@ import java.util.UUID;
 @LifeCycleHookBinding(operation = LifeCycleHookBinding.Operation.UPDATE,
         phase = LifeCycleHookBinding.TransactionPhase.PRESECURITY,
         hook = NoteNormalizePreSecurityHook.class, oncePerRequest = false)
-// Audit every write from inside the transaction; oncePerRequest = false so bulk writes log
-// each affected note rather than only the first.
+// Audit every write from inside the transaction. oncePerRequest = false is what populates the
+// ChangeSpec: bound this way the hook fires once per *changed field* with the old and new
+// values, whereas the default (true) fires once per entity with an empty ChangeSpec.
 @LifeCycleHookBinding(operation = LifeCycleHookBinding.Operation.CREATE,
         phase = LifeCycleHookBinding.TransactionPhase.PRECOMMIT,
         hook = NoteAuditPreCommitHook.class, oncePerRequest = false)
@@ -55,10 +56,11 @@ import java.util.UUID;
 @LifeCycleHookBinding(operation = LifeCycleHookBinding.Operation.DELETE,
         phase = LifeCycleHookBinding.TransactionPhase.PRECOMMIT,
         hook = NoteAuditPreCommitHook.class, oncePerRequest = false)
-// Side effects that must only happen once the write is durable.
+// Side effects that must only happen once the write is durable. Left at the default
+// oncePerRequest = true so a note produces exactly one event, not one per changed field.
 @LifeCycleHookBinding(operation = LifeCycleHookBinding.Operation.CREATE,
         phase = LifeCycleHookBinding.TransactionPhase.POSTCOMMIT,
-        hook = NotePostCommitHook.class, oncePerRequest = false)
+        hook = NotePostCommitHook.class)
 public class Note {
 
     /** Server-generated primary key; not settable by clients. */
