@@ -34,6 +34,8 @@ import javax.sql.DataSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.file.Files;
@@ -153,7 +155,7 @@ public class AnalyticsDataStoreProducer {
         }
 
         if ("file".equals(resourceUrl.getProtocol())) {
-            return Path.of(resourceUrl.getPath()).toString();
+            return toFilesystemPath(resourceUrl);
         }
 
         Path tempDir = Files.createTempDirectory("notes-analytics-config-");
@@ -182,6 +184,24 @@ public class AnalyticsDataStoreProducer {
         }
 
         return tempDir.toString();
+    }
+
+    /**
+     * Converts a {@code file:} URL to the filesystem path it names.
+     * <p>
+     * {@link URL#getPath()} is not usable here: it returns the URL's path component, not a
+     * filesystem path. On Windows that means a leading slash ahead of the drive letter
+     * ({@code /C:/dir}), which {@link Path#of(String, String...)} rejects outright, and on every
+     * platform it leaves percent-escapes encoded, so a directory containing a space arrives as
+     * {@code %20}. Going through {@link URI} hands the conversion to the platform's
+     * {@code FileSystemProvider}, which handles both.
+     */
+    static String toFilesystemPath(URL resourceUrl) throws IOException {
+        try {
+            return Path.of(resourceUrl.toURI()).toString();
+        } catch (URISyntaxException e) {
+            throw new IOException("Malformed analytics config URL: " + resourceUrl, e);
+        }
     }
 
     private SQLDialect resolveDialect() {
