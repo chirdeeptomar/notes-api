@@ -28,6 +28,7 @@ dependencies {
     implementation("com.yahoo.elide:elide-quarkus-extension:$elideVersion")
     implementation("com.yahoo.elide:elide-swagger:$elideVersion")
     implementation("io.quarkus:quarkus-rest-jackson")
+    implementation("io.quarkus:quarkus-smallrye-openapi")
     implementation("io.quarkus:quarkus-micrometer-registry-prometheus")
     implementation("net.datafaker:datafaker:$dataFakerVersion")
     testImplementation("io.quarkus:quarkus-junit5")

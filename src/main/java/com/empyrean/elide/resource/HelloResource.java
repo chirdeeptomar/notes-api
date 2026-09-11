@@ -1,7 +1,5 @@
 package com.empyrean.elide.resource;
 
-import com.empyrean.elide.ElideSetting;
-
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -12,8 +10,10 @@ import jakarta.ws.rs.core.MediaType;
  * Elide's generated
  * endpoints, showing that hand-written REST resources can coexist with Elide on
  * the same
- * Quarkus app. Registered in the Swagger/OpenAPI doc by
- * {@link ElideSetting#buildSwagger()}.
+ * Quarkus app. It needs no OpenAPI wiring: Quarkus scans {@code @Path} classes at
+ * build time and
+ * {@link com.empyrean.elide.openapi.ScannedResourcePaths} merges the scan into
+ * the {@code /api-docs} document.
  */
 @Path("/api/v1/hello")
 public class HelloResource {
